@@ -26,11 +26,18 @@ var environment: WorldEnvironment
 var delivery_markers: Array[Node3D] = []
 var delivery_points := [Vector3(-16.0, 0.08, -16.0), Vector3(16.0, 0.08, 16.0)]
 var delivery_names := ["North Market", "South Exchange"]
+var level_two_points := [Vector3(-16.0, 0.08, -16.0), Vector3(0.0, 0.08, -14.0), Vector3(16.0, 0.08, 16.0)]
+var level_two_names := ["North Market", "Skyline Stop", "South Exchange"]
 var current_delivery := 0
+var mission_level := 1
+var level_unlocked := 1
+var credits := 500
+var gems := 0
 var mission_active := false
 var mission_complete := false
 var driving := false
 var paused := false
+var night_mode := false
 var elapsed := 0.0
 var best_time := 0.0
 var camera_target := Vector3.ZERO
@@ -51,6 +58,15 @@ var restart_button: Button
 var resume_button: Button
 var result_time_label: Label
 var marker_label: Label3D
+var feature_overlay: Control
+var feature_title: Label
+var feature_body: Label
+var feature_action: Button
+var profile_label: Label
+var currency_label: Label
+var level_label: Label
+var touch_controls: Control
+var touch_hint: Label
 
 var ground_material: StandardMaterial3D
 var road_material: StandardMaterial3D
@@ -61,10 +77,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_input_actions()
 	_load_best_time()
+	_load_profile()
 	_build_environment()
 	_build_city()
 	_build_actors()
 	_build_ui()
+	_build_touch_controls()
 	_show_title()
 
 func _process(delta: float) -> void:
@@ -110,10 +128,10 @@ func _ensure_input_actions() -> void:
 			for existing: InputEvent in InputMap.action_get_events(action):
 				if existing is InputEventKey and (existing as InputEventKey).physical_keycode == keycode:
 					exists = true
-				if not exists:
-					var event := InputEventKey.new()
-					event.physical_keycode = keycode
-					InputMap.action_add_event(action, event)
+			if not exists:
+				var event := InputEventKey.new()
+				event.physical_keycode = keycode
+				InputMap.action_add_event(action, event)
 
 func _build_environment() -> void:
 	environment = WorldEnvironment.new()
@@ -194,11 +212,11 @@ func _build_city() -> void:
 		[Vector3(7.0, 0.0, 7.0), "TREE"],
 		[Vector3(-7.0, 0.0, 7.0), "LIGHT"],
 		[Vector3(7.0, 0.0, -7.0), "LIGHT"]
-	]:
-		_make_street_prop(prop_data[0], prop_data[1])
+		]:
+			_make_street_prop(prop_data[0], prop_data[1])
 
-	for index: int in delivery_points.size():
-		_create_delivery_marker(index, delivery_points[index])
+	for index: int in level_two_points.size():
+		_create_delivery_marker(index, level_two_points[index])
 
 func _build_actors() -> void:
 	player = CharacterBody3D.new()
@@ -329,32 +347,32 @@ func _build_ui() -> void:
 	title_content.add_theme_constant_override("separation", 12)
 	title_card.add_child(title_content)
 	var title := Label.new()
-	title.text = "CITY COURIER"
+	title.text = "ZXX"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 48)
-	title.add_theme_color_override("font_color", Color("fff5dc"))
+	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_color_override("font_color", Color("d9b3ff"))
 	title_content.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "A compact urban delivery run"
+	subtitle.text = "PLAY  •  SURVIVE  •  COMPLETE"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 18)
-	subtitle.add_theme_color_override("font_color", Color("83d8c2"))
+	subtitle.add_theme_color_override("font_color", Color("b866ff"))
 	title_content.add_child(subtitle)
 	var instructions := Label.new()
-	instructions.text = "Deliver two packages across the block.\nWalk to the green van, press E, and follow the glowing drop markers."
+	instructions.text = "CITY COURIER  •  LEVEL 1\nDeliver packages across the block. Drive, walk and complete the route."
 	instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	instructions.add_theme_font_size_override("font_size", 16)
 	instructions.add_theme_color_override("font_color", Color("c2d1ce"))
 	title_content.add_child(instructions)
 	start_button = Button.new()
-	start_button.text = "START DELIVERY"
+	start_button.text = "START LEVEL 1  ▶"
 	start_button.custom_minimum_size = Vector2(260.0, 54.0)
 	start_button.add_theme_font_size_override("font_size", 18)
 	start_button.pressed.connect(_start_mission)
 	title_content.add_child(start_button)
 	var title_hint := Label.new()
-	title_hint.text = "Original compact prototype • Godot 4 • catalog-assisted 3D assets"
+	title_hint.text = "Touch controls ready  •  Godot 4  •  catalog-assisted 3D assets"
 	title_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_hint.add_theme_font_size_override("font_size", 12)
 	title_hint.add_theme_color_override("font_color", Color("839b9c"))
@@ -420,6 +438,198 @@ func _build_ui() -> void:
 	result_content.add_child(title_button)
 	result_overlay.visible = false
 	hud.visible = false
+	_build_frontend_chrome()
+
+func _build_frontend_chrome() -> void:
+	var brand := Label.new()
+	brand.text = "ZXX"
+	brand.position = Vector2(34.0, 26.0)
+	brand.size = Vector2(220.0, 56.0)
+	brand.add_theme_font_size_override("font_size", 42)
+	brand.add_theme_color_override("font_color", Color("c27bff"))
+	title_overlay.add_child(brand)
+
+	var profile_panel := PanelContainer.new()
+	profile_panel.position = Vector2(1000.0, 26.0)
+	profile_panel.size = Vector2(245.0, 116.0)
+	profile_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.05, 0.10, 0.90), Color("6f43a8"), 14.0, 2.0))
+	title_overlay.add_child(profile_panel)
+	var profile_column := VBoxContainer.new()
+	profile_column.add_theme_constant_override("separation", 2)
+	profile_panel.add_child(profile_column)
+	profile_label = Label.new()
+	profile_label.text = "ZXX_Player\nLV. 1"
+	profile_label.add_theme_font_size_override("font_size", 16)
+	profile_label.add_theme_color_override("font_color", Color("fff5dc"))
+	profile_column.add_child(profile_label)
+	currency_label = Label.new()
+	currency_label.add_theme_font_size_override("font_size", 14)
+	currency_label.add_theme_color_override("font_color", Color("ffd36e"))
+	profile_column.add_child(currency_label)
+	level_label = Label.new()
+	level_label.add_theme_font_size_override("font_size", 12)
+	level_label.add_theme_color_override("font_color", Color("b8c5df"))
+	profile_column.add_child(level_label)
+	_update_profile_ui()
+
+	var nav_panel := PanelContainer.new()
+	nav_panel.position = Vector2(28.0, 168.0)
+	nav_panel.size = Vector2(220.0, 360.0)
+	nav_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.05, 0.10, 0.90), Color("6f43a8"), 16.0, 2.0))
+	title_overlay.add_child(nav_panel)
+	var nav := VBoxContainer.new()
+	nav.add_theme_constant_override("separation", 8)
+	nav_panel.add_child(nav)
+	for item: Array in [["HOME", "HOME"], ["MISSIONS", "MISSIONS"], ["INVENTORY", "INVENTORY"], ["SHOP", "SHOP"], ["SETTINGS", "SETTINGS"]]:
+		var button := Button.new()
+		button.text = item[0]
+		button.custom_minimum_size = Vector2(170.0, 46.0)
+		button.add_theme_font_size_override("font_size", 15)
+		button.pressed.connect(_show_feature_panel.bind(item[1]))
+		nav.add_child(button)
+
+	feature_overlay = _make_overlay()
+	canvas.add_child(feature_overlay)
+	feature_overlay.visible = false
+	var feature_card := _make_card(feature_overlay, Vector2(560.0, 360.0), Color("b866ff"))
+	var feature_column := VBoxContainer.new()
+	feature_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	feature_column.add_theme_constant_override("separation", 14)
+	feature_card.add_child(feature_column)
+	feature_title = Label.new()
+	feature_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feature_title.add_theme_font_size_override("font_size", 30)
+	feature_title.add_theme_color_override("font_color", Color("fff5dc"))
+	feature_column.add_child(feature_title)
+	feature_body = Label.new()
+	feature_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feature_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	feature_body.custom_minimum_size = Vector2(420.0, 108.0)
+	feature_body.add_theme_font_size_override("font_size", 16)
+	feature_body.add_theme_color_override("font_color", Color("c7d0e4"))
+	feature_column.add_child(feature_body)
+	feature_action = Button.new()
+	feature_action.custom_minimum_size = Vector2(260.0, 48.0)
+	feature_action.pressed.connect(_feature_action_pressed)
+	feature_column.add_child(feature_action)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.custom_minimum_size = Vector2(180.0, 40.0)
+	close_button.pressed.connect(_hide_feature_panel)
+	feature_column.add_child(close_button)
+
+func _show_feature_panel(section: String) -> void:
+	if feature_overlay == null:
+		return
+	feature_overlay.visible = true
+	feature_action.disabled = false
+	feature_action.text = "CLOSE"
+	match section:
+		"HOME":
+			feature_title.text = "ZXX HOME"
+			feature_body.text = "City Courier is ready. Start Level 1 to deliver packages, earn credits and unlock the next route."
+		"MISSIONS":
+			feature_title.text = "MISSIONS"
+			if level_unlocked >= 2:
+				feature_body.text = "LEVEL 1  -  City Courier\nLEVEL 2  -  Skyline Market Run\n\nLevel 2 unlocked."
+				feature_action.text = "START LEVEL 2  ▶"
+			else:
+				feature_body.text = "LEVEL 1  -  City Courier  DONE\nLEVEL 2  -  Skyline Market Run  LOCKED\n\nComplete Level 1 to unlock the next route."
+				feature_action.disabled = true
+		"INVENTORY":
+				feature_title.text = "INVENTORY"
+				feature_body.text = "Courier kit\n- Route scanner\n- Secure delivery bag\n- Green van access\n\nMore equipment can be added in future updates."
+		"SHOP":
+			feature_title.text = "SHOP"
+			feature_body.text = "CREDITS  %d\n\nVan paint and courier upgrades are coming to the next build." % credits
+		"SETTINGS":
+			feature_title.text = "SETTINGS"
+			feature_body.text = "Mobile mode: optimized\nRenderer: Compatibility\nCamera: third-person\nLighting: %s" % ("Night" if night_mode else "Day")
+			feature_action.text = "TOGGLE DAY / NIGHT"
+
+func _hide_feature_panel() -> void:
+	if feature_overlay != null:
+		feature_overlay.visible = false
+
+func _feature_action_pressed() -> void:
+	if feature_title.text == "MISSIONS" and level_unlocked >= 2:
+		_hide_feature_panel()
+		_start_mission(2)
+	elif feature_title.text == "SETTINGS":
+		_toggle_night_mode()
+		_show_feature_panel("SETTINGS")
+	else:
+		_hide_feature_panel()
+
+func _update_profile_ui() -> void:
+	if currency_label != null:
+		currency_label.text = "COINS %d     GEMS %d" % [credits, gems]
+	if level_label != null:
+		level_label.text = "LEVEL %d  •  %s" % [level_unlocked, "NEXT ROUTE READY" if level_unlocked >= 2 else "COMPLETE ROUTE TO UNLOCK"]
+
+func _toggle_night_mode() -> void:
+	night_mode = not night_mode
+	if sun != null:
+		sun.light_energy = 0.42 if night_mode else 1.35
+		sun.light_color = Color("6c7fd1") if night_mode else Color("ffe0b0")
+	if environment != null and environment.environment != null and environment.environment.sky != null:
+		var sky_material := environment.environment.sky.sky_material as ProceduralSkyMaterial
+		if sky_material != null:
+			sky_material.sky_top_color = Color("070b24") if night_mode else Color("163453")
+			sky_material.sky_horizon_color = Color("37235a") if night_mode else Color("f6b883")
+			sky_material.ground_bottom_color = Color("050712") if night_mode else Color("17282c")
+			sky_material.ground_horizon_color = Color("29344e") if night_mode else Color("a5b27e")
+	_update_profile_ui()
+
+func _build_touch_controls() -> void:
+	touch_controls = Control.new()
+	touch_controls.name = "MobileTouchControls"
+	touch_controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(touch_controls)
+	if not OS.has_feature("mobile") and not DisplayServer.is_touchscreen_available():
+		touch_controls.visible = false
+		return
+	_make_touch_button("UP", "move_up", Vector2(0.10, 0.70))
+	_make_touch_button("LEFT", "move_left", Vector2(0.035, 0.80))
+	_make_touch_button("DOWN", "move_down", Vector2(0.10, 0.90))
+	_make_touch_button("RIGHT", "move_right", Vector2(0.165, 0.80))
+	_make_touch_button("RUN", "sprint", Vector2(0.78, 0.84))
+	_make_touch_button("ACTION", "interact", Vector2(0.90, 0.84))
+	_make_touch_button("PAUSE", "pause", Vector2(0.94, 0.10))
+
+func _make_touch_button(label_text: String, action: String, anchor: Vector2) -> void:
+	var button := Button.new()
+	button.text = label_text
+	button.anchor_left = anchor.x
+	button.anchor_top = anchor.y
+	button.anchor_right = anchor.x
+	button.anchor_bottom = anchor.y
+	button.offset_left = -42.0
+	button.offset_top = -32.0
+	button.offset_right = 42.0
+	button.offset_bottom = 32.0
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_stylebox_override("normal", _panel_style(Color(0.06, 0.04, 0.15, 0.84), Color("b866ff"), 16.0, 2.0))
+	button.add_theme_stylebox_override("pressed", _panel_style(Color(0.30, 0.12, 0.50, 0.95), Color("ffd36e"), 16.0, 2.0))
+	button.button_down.connect(_touch_button_down.bind(action))
+	button.button_up.connect(_touch_button_up.bind(action))
+	touch_controls.add_child(button)
+
+func _touch_button_down(action: String) -> void:
+	if not mission_active:
+		return
+	if action == "interact":
+		_toggle_vehicle()
+	elif action == "pause":
+		_toggle_pause()
+	else:
+		Input.action_press(action)
+
+func _touch_button_up(action: String) -> void:
+	if action != "interact" and action != "pause":
+		Input.action_release(action)
 
 func _make_overlay() -> Control:
 	var overlay := Control.new()
@@ -633,7 +843,7 @@ func _create_delivery_marker(index: int, point: Vector3) -> void:
 	beacon.material_override = marker_material
 	marker.add_child(beacon)
 	var label := Label3D.new()
-	label.text = "DROP %d\n%s" % [index + 1, delivery_names[index]]
+	label.text = "DROP %d\n%s" % [index + 1, level_two_names[index]]
 	label.position.y = 3.0
 	label.font_size = 32
 	label.modulate = Color("d9fff0")
@@ -724,16 +934,35 @@ func _complete_mission() -> void:
 		best_time = elapsed
 		_save_best_time()
 		result_time_label.text += "\nNEW BEST"
+	var reward := 1500 if mission_level >= 2 else 500
+	credits += reward
+	if mission_level >= 2:
+		gems += 1
+	level_unlocked = maxi(level_unlocked, 2)
+	_save_profile()
+	_update_profile_ui()
+	result_time_label.text += "\nREWARD  %d CREDITS" % reward
 	result_overlay.visible = true
 	hud.visible = false
+	if feature_overlay != null:
+		feature_overlay.visible = false
+	if touch_controls != null:
+		touch_controls.visible = false
 	for marker: Node3D in delivery_markers:
 		marker.visible = false
 
-func _start_mission() -> void:
+func _start_mission(level: int = 1) -> void:
 	get_tree().paused = false
 	paused = false
 	mission_active = true
 	mission_complete = false
+	mission_level = clampi(level, 1, level_unlocked)
+	if mission_level >= 2:
+		delivery_points = level_two_points.duplicate()
+		delivery_names = level_two_names.duplicate()
+	else:
+		delivery_points = [Vector3(-16.0, 0.08, -16.0), Vector3(16.0, 0.08, 16.0)]
+		delivery_names = ["North Market", "South Exchange"]
 	current_delivery = 0
 	elapsed = 0.0
 	driving = false
@@ -750,6 +979,10 @@ func _start_mission() -> void:
 	pause_overlay.visible = false
 	result_overlay.visible = false
 	hud.visible = true
+	if feature_overlay != null:
+		feature_overlay.visible = false
+	if touch_controls != null:
+		touch_controls.visible = true
 	_update_hud()
 
 func _show_title() -> void:
@@ -761,6 +994,11 @@ func _show_title() -> void:
 	pause_overlay.visible = false
 	result_overlay.visible = false
 	hud.visible = false
+	if feature_overlay != null:
+		feature_overlay.visible = false
+	if touch_controls != null:
+		touch_controls.visible = false
+	_update_profile_ui()
 	for marker: Node3D in delivery_markers:
 		marker.visible = false
 
@@ -776,8 +1014,8 @@ func _update_hud() -> void:
 		return
 	var verb := "Drive to" if driving else "Walk to"
 	objective_label.text = "%s  %s" % [verb, delivery_names[current_delivery]]
-	status_label.text = "Drop %d of %d  •  Reach the glowing marker" % [current_delivery + 1, delivery_points.size()]
-	mode_label.text = "MODE  %s" % ("DRIVING  •  E to exit" if driving else "ON FOOT  •  E near van to drive")
+	status_label.text = "LEVEL %d  |  DROP %d OF %d  |  REACH THE MARKER" % [mission_level, current_delivery + 1, delivery_points.size()]
+	mode_label.text = "MODE  %s" % ("DRIVING  |  ACTION TO EXIT" if driving else "ON FOOT  |  ACTION NEAR VAN")
 	timer_label.text = "ROUTE TIME   %s" % _format_time(elapsed)
 	best_label.text = "BEST   %s" % (_format_time(best_time) if best_time > 0.0 else "--:--")
 
@@ -818,3 +1056,20 @@ func _save_best_time() -> void:
 	var file := FileAccess.open("user://zxx_best_time.save", FileAccess.WRITE)
 	if file != null:
 		file.store_string(str(best_time))
+
+func _load_profile() -> void:
+	if not FileAccess.file_exists("user://zxx_profile.save"):
+		return
+	var file := FileAccess.open("user://zxx_profile.save", FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if parsed is Dictionary:
+		credits = int(parsed.get("credits", credits))
+		gems = int(parsed.get("gems", gems))
+		level_unlocked = clampi(int(parsed.get("level_unlocked", level_unlocked)), 1, 2)
+
+func _save_profile() -> void:
+	var file := FileAccess.open("user://zxx_profile.save", FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"credits": credits, "gems": gems, "level_unlocked": level_unlocked}))
