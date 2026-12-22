@@ -1,0 +1,345 @@
+name: Smart Godot 3D Auto-Build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate Godot 4 project, mini city map & third-person scripts
+        run: |
+          mkdir -p game/scenes game/scripts game/assets/models game/build/windows
+
+          # 1. project.godot
+          cat << 'EOF' > game/project.godot
+          config_version=5
+
+          [application]
+          config/name="MiniGTA3D"
+          run/main_scene="res://scenes/main.tscn"
+          config/features=PackedStringArray("4.4", "Forward Plus")
+
+          [display]
+          window/size/viewport_width=1280
+          window/size/viewport_height=720
+          EOF
+
+          # 2. export_presets.cfg (Single standalone .exe with all .glb packed)
+          cat << 'EOF' > game/export_presets.cfg
+          [preset.0]
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/windows/MiniGTA3D.exe"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          binary_format/architecture="x86_64"
+          binary_format/embed_pck=true
+          EOF
+
+          # 3. scenes/main.tscn
+          cat << 'EOF' > game/scenes/main.tscn
+          [gd_scene load_steps=2 format=3]
+
+          [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+
+          [node name="Main" type="Node3D"]
+          script = ExtResource("1_main")
+          EOF
+
+          # 4. scripts/main.gd (Mini city + automatic .glb loader & collision)
+          cat << 'EOF' > game/scripts/main.gd
+          extends Node3D
+
+          const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+
+          func _ready() -> void:
+              _setup_environment()
+              _build_mini_city()
+              _spawn_player()
+              _spawn_glb_prop("res://assets/models/vehicle.glb", Vector3(5.5, 0.0, -4.0), Vector3(1.2, 1.2, 1.2))
+              _spawn_extra_glbs()
+
+          func _setup_environment() -> void:
+              var env := Environment.new()
+              var sky := Sky.new()
+              sky.sky_material = ProceduralSkyMaterial.new()
+              env.background_mode = Environment.BG_SKY
+              env.sky = sky
+              env.tonemap_mode = Environment.TONE_MAPPER_ACES
+              env.ssao_enabled = true
+
+              var world_env := WorldEnvironment.new()
+              world_env.environment = env
+              add_child(world_env)
+
+              var sun := DirectionalLight3D.new()
+              sun.rotation_degrees = Vector3(-45, 35, 0)
+              sun.shadow_enabled = true
+              sun.light_energy = 1.4
+              add_child(sun)
+
+          func _build_mini_city() -> void:
+              # Asphalt road (80x80m block)
+              _create_box(Vector3(80, 1, 80), Vector3(0, -0.5, 0), Color(0.15, 0.15, 0.17))
+
+              # Road center lane dashes
+              for z in range(-36, 38, 8):
+                  _create_box(Vector3(0.35, 0.05, 3.5), Vector3(0, 0.02, float(z)), Color(0.92, 0.78, 0.18), false)
+
+              # Left & right footpaths
+              _create_box(Vector3(26, 0.3, 80), Vector3(-23, 0.15, 0), Color(0.45, 0.45, 0.47))
+              _create_box(Vector3(26, 0.3, 80), Vector3(23, 0.15, 0), Color(0.45, 0.45, 0.47))
+
+              # 4 city buildings
+              _create_box(Vector3(14, 18, 16), Vector3(-23, 9, -16), Color(0.55, 0.50, 0.45))
+              _create_box(Vector3(14, 26, 16), Vector3(-23, 13, 16), Color(0.38, 0.44, 0.52))
+              _create_box(Vector3(14, 15, 18), Vector3(23, 7.5, -14), Color(0.60, 0.56, 0.50))
+              _create_box(Vector3(14, 22, 15), Vector3(23, 11, 16), Color(0.46, 0.44, 0.42))
+
+          func _create_box(size: Vector3, pos: Vector3, color: Color, with_collision: bool = true) -> void:
+              var body := StaticBody3D.new()
+              body.position = pos
+
+              var mesh_inst := MeshInstance3D.new()
+              var box := BoxMesh.new()
+              box.size = size
+              var mat := StandardMaterial3D.new()
+              mat.albedo_color = color
+              mat.roughness = 0.85
+              box.material = mat
+              mesh_inst.mesh = box
+              body.add_child(mesh_inst)
+
+              if with_collision:
+                  var col := CollisionShape3D.new()
+                  var shape := BoxShape3D.new()
+                  shape.size = size
+                  col.shape = shape
+                  body.add_child(col)
+
+              add_child(body)
+
+          func _spawn_player() -> void:
+              var player := CharacterBody3D.new()
+              player.name = "Player"
+              player.position = Vector3(0, 1.5, 6)
+              player.set_script(PLAYER_SCRIPT)
+              add_child(player)
+
+          func _spawn_extra_glbs() -> void:
+              var dir := DirAccess.open("res://assets/models")
+              if not dir:
+                  return
+              var offset_z := -14.0
+              var seen := {}
+              dir.list_dir_begin()
+              var file_name := dir.get_next()
+              while file_name != "":
+                  var clean_name := file_name.replace(".remap", "")
+                  if clean_name.ends_with(".glb") and clean_name != "player.glb" and clean_name != "vehicle.glb" and not seen.has(clean_name):
+                      seen[clean_name] = true
+                      _spawn_glb_prop("res://assets/models/" + clean_name, Vector3(-6.0, 0.0, offset_z), Vector3.ONE)
+                      offset_z += 8.0
+                  file_name = dir.get_next()
+              dir.list_dir_end()
+
+          func _spawn_glb_prop(path: String, pos: Vector3, scl: Vector3) -> void:
+              if not ResourceLoader.exists(path):
+                  push_warning("Model missing: " + path)
+                  return
+              var scene: PackedScene = load(path)
+              if scene:
+                  var inst := scene.instantiate()
+                  inst.position = pos
+                  inst.scale = scl
+                  add_child(inst)
+                  _add_collisions_recursive(inst)
+
+          func _add_collisions_recursive(node: Node) -> void:
+              if node is MeshInstance3D:
+                  node.create_convex_collision()
+              for child in node.get_children():
+                  _add_collisions_recursive(child)
+          EOF
+
+          # 5. scripts/player.gd (Third-person WASD, Shift sprint, Space jump, Mouse look)
+          cat << 'EOF' > game/scripts/player.gd
+          extends CharacterBody3D
+
+          const WALK_SPEED := 5.5
+          const SPRINT_SPEED := 9.5
+          const JUMP_VELOCITY := 5.2
+          const GRAVITY := 14.0
+          const MOUSE_SENS := 0.003
+
+          var cam_pivot: Node3D
+          var model_holder: Node3D
+          var anim_player: AnimationPlayer = null
+
+          func _ready() -> void:
+              var col := CollisionShape3D.new()
+              var capsule := CapsuleShape3D.new()
+              capsule.radius = 0.35
+              capsule.height = 1.7
+              col.shape = capsule
+              col.position = Vector3(0, 0.85, 0)
+              add_child(col)
+
+              cam_pivot = Node3D.new()
+              cam_pivot.position = Vector3(0, 1.5, 0)
+              add_child(cam_pivot)
+
+              var spring := SpringArm3D.new()
+              spring.spring_length = 4.2
+              spring.position = Vector3(0.55, 0.3, 0)
+              cam_pivot.add_child(spring)
+
+              var cam := Camera3D.new()
+              cam.current = true
+              spring.add_child(cam)
+
+              model_holder = Node3D.new()
+              add_child(model_holder)
+
+              if ResourceLoader.exists("res://assets/models/player.glb"):
+                  var scene: PackedScene = load("res://assets/models/player.glb")
+                  if scene:
+                      var model := scene.instantiate()
+                      model_holder.add_child(model)
+                      anim_player = _find_anim_player(model)
+              else:
+                  var fallback := MeshInstance3D.new()
+                  fallback.mesh = CapsuleMesh.new()
+                  fallback.position = Vector3(0, 0.9, 0)
+                  model_holder.add_child(fallback)
+
+              Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+          func _find_anim_player(node: Node) -> AnimationPlayer:
+              if node is AnimationPlayer:
+                  return node
+              for child in node.get_children():
+                  var found := _find_anim_player(child)
+                  if found:
+                      return found
+              return null
+
+          func _unhandled_input(event: InputEvent) -> void:
+              if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+                  cam_pivot.rotate_y(-event.relative.x * MOUSE_SENS)
+                  cam_pivot.rotation.x = clamp(cam_pivot.rotation.x - event.relative.y * MOUSE_SENS, -1.1, 0.6)
+              elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+                  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+              elif event is InputEventMouseButton and event.pressed:
+                  Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+          func _physics_process(delta: float) -> void:
+              if not is_on_floor():
+                  velocity.y -= GRAVITY * delta
+
+              if Input.is_key_pressed(KEY_SPACE) and is_on_floor():
+                  velocity.y = JUMP_VELOCITY
+
+              var input_dir := Vector2.ZERO
+              if Input.is_key_pressed(KEY_W): input_dir.y -= 1.0
+              if Input.is_key_pressed(KEY_S): input_dir.y += 1.0
+              if Input.is_key_pressed(KEY_A): input_dir.x -= 1.0
+              if Input.is_key_pressed(KEY_D): input_dir.x += 1.0
+
+              var forward := -cam_pivot.global_transform.basis.z
+              var right := cam_pivot.global_transform.basis.x
+              forward.y = 0
+              right.y = 0
+              var move_dir := (right.normalized() * input_dir.x - forward.normalized() * input_dir.y).normalized()
+              var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
+
+              if move_dir.length() > 0.1:
+                  velocity.x = move_dir.x * speed
+                  velocity.z = move_dir.z * speed
+                  model_holder.look_at(global_position + move_dir, Vector3.UP)
+                  if anim_player and anim_player.get_animation_list().size() > 0 and not anim_player.is_playing():
+                      anim_player.play(anim_player.get_animation_list()[0])
+              else:
+                  velocity.x = move_toward(velocity.x, 0, speed)
+                  velocity.z = move_toward(velocity.z, 0, speed)
+                  if anim_player and anim_player.is_playing():
+                      anim_player.stop()
+
+              move_and_slide()
+          EOF
+
+      - name: Cache downloaded GLB assets
+        uses: actions/cache@v4
+        with:
+          path: game/assets/models
+          key: glb-assets-${{ hashFiles('.github/workflows/*.yml') }}
+
+      - name: Download & verify online GLB models
+        run: |
+          # Naye .glb models add karne ke liye bas yahan "filename|direct_url" line badha dein
+          cat << 'EOF' > assets_manifest.txt
+          player.glb|https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb
+          vehicle.glb|https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb
+          EOF
+
+          while IFS='|' read -r filename url; do
+            [[ -z "$filename" || "$filename" =~ ^# ]] && continue
+            filename=$(echo "$filename" | tr -d '\r' | xargs)
+            url=$(echo "$url" | tr -d '\r' | xargs)
+            target="game/assets/models/$filename"
+
+            if [ ! -f "$target" ]; then
+              echo "Downloading $filename..."
+              curl -fL --retry 3 "$url" -o "$target"
+            else
+              echo "Using cached $filename"
+            fi
+
+            magic=$(head -c 4 "$target")
+            if [ "$magic" != "glTF" ]; then
+              echo "ERROR: $filename valid binary .glb nahi hai! URL check karein: $url"
+              exit 1
+            fi
+          done < assets_manifest.txt
+          ls -lh game/assets/models/
+
+      - name: Setup Godot export templates
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          cp -rn /root/.local/share/godot/export_templates/* "$HOME/.local/share/godot/export_templates/" 2>/dev/null || true
+
+      - name: Import GLB models in Godot (Headless)
+        working-directory: game
+        run: |
+          godot --headless --verbose --import
+
+      - name: Export playable Windows .exe
+        working-directory: game
+        run: |
+          godot --headless --verbose --export-release "Windows Desktop" build/windows/MiniGTA3D.exe
+          ls -lh build/windows/MiniGTA3D.exe
+
+      - name: Upload Windows game artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniGTA3D-Windows
+          path: game/build/windows/MiniGTA3D.exe
