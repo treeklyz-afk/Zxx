@@ -27,7 +27,7 @@ jobs:
         run: godot --headless --path . --editor --quit
 
       - name: Run game verification
-        run: npm install --ignore-scripts --no-audit --no-fund && npm run check
+        run: godot --headless --path . --script test/world_3d_check.gd
 
       - name: Export Web build
         run: mkdir -p build && godot --headless --path . --export-release Web build/index.html
