@@ -1,0 +1,10 @@
+Downloaded GLB test assets from KhronosGroup/glTF-Sample-Assets:
+
+- player.glb is Cesium Man (© 2017 Cesium), CC BY 4.0:
+  https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb
+  Attribution license: https://creativecommons.org/licenses/by/4.0/
+- vehicle.glb is Cesium Milk Truck (© 2017 Cesium), CC BY 4.0:
+  https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb
+  Attribution license: https://creativecommons.org/licenses/by/4.0/
+
+The model-specific license files are included in this folder. The upstream notices exclude Cesium trademarks/logos from CC BY 4.0; treat these as sample/test assets and review/remove such marks before public/commercial release.
