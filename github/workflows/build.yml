@@ -1,41 +1,39 @@
-name: Smart Godot 3D Auto-Build
+name: Build MiniGTA3D
 
 on:
   push:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build-windows:
     runs-on: ubuntu-latest
     container:
-      image: barichello/godot-ci:4.4.1
+      image: barichello/godot-ci:4.3
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate Godot 4 project, mini city map & third-person scripts
+      - name: Create Godot 4 project and mini city
         run: |
           mkdir -p game/scenes game/scripts game/assets/models game/build/windows
 
-          # 1. project.godot
           cat << 'EOF' > game/project.godot
           config_version=5
 
           [application]
           config/name="MiniGTA3D"
           run/main_scene="res://scenes/main.tscn"
-          config/features=PackedStringArray("4.4", "Forward Plus")
+          config/features=PackedStringArray("4.3", "Forward Plus")
 
           [display]
           window/size/viewport_width=1280
           window/size/viewport_height=720
           EOF
 
-          # 2. export_presets.cfg (Single standalone .exe with all .glb packed)
           cat << 'EOF' > game/export_presets.cfg
           [preset.0]
+
           name="Windows Desktop"
           platform="Windows Desktop"
           runnable=true
@@ -51,11 +49,11 @@ jobs:
           encrypt_directory=false
 
           [preset.0.options]
+
           binary_format/architecture="x86_64"
           binary_format/embed_pck=true
           EOF
 
-          # 3. scenes/main.tscn
           cat << 'EOF' > game/scenes/main.tscn
           [gd_scene load_steps=2 format=3]
 
@@ -65,7 +63,6 @@ jobs:
           script = ExtResource("1_main")
           EOF
 
-          # 4. scripts/main.gd (Mini city + automatic .glb loader & collision)
           cat << 'EOF' > game/scripts/main.gd
           extends Node3D
 
@@ -98,18 +95,14 @@ jobs:
               add_child(sun)
 
           func _build_mini_city() -> void:
-              # Asphalt road (80x80m block)
               _create_box(Vector3(80, 1, 80), Vector3(0, -0.5, 0), Color(0.15, 0.15, 0.17))
 
-              # Road center lane dashes
               for z in range(-36, 38, 8):
                   _create_box(Vector3(0.35, 0.05, 3.5), Vector3(0, 0.02, float(z)), Color(0.92, 0.78, 0.18), false)
 
-              # Left & right footpaths
               _create_box(Vector3(26, 0.3, 80), Vector3(-23, 0.15, 0), Color(0.45, 0.45, 0.47))
               _create_box(Vector3(26, 0.3, 80), Vector3(23, 0.15, 0), Color(0.45, 0.45, 0.47))
 
-              # 4 city buildings
               _create_box(Vector3(14, 18, 16), Vector3(-23, 9, -16), Color(0.55, 0.50, 0.45))
               _create_box(Vector3(14, 26, 16), Vector3(-23, 13, 16), Color(0.38, 0.44, 0.52))
               _create_box(Vector3(14, 15, 18), Vector3(23, 7.5, -14), Color(0.60, 0.56, 0.50))
@@ -154,7 +147,7 @@ jobs:
               dir.list_dir_begin()
               var file_name := dir.get_next()
               while file_name != "":
-                  var clean_name := file_name.replace(".remap", "")
+                  var clean_name := file_name.trim_suffix(".import").trim_suffix(".remap")
                   if clean_name.ends_with(".glb") and clean_name != "player.glb" and clean_name != "vehicle.glb" and not seen.has(clean_name):
                       seen[clean_name] = true
                       _spawn_glb_prop("res://assets/models/" + clean_name, Vector3(-6.0, 0.0, offset_z), Vector3.ONE)
@@ -181,7 +174,6 @@ jobs:
                   _add_collisions_recursive(child)
           EOF
 
-          # 5. scripts/player.gd (Third-person WASD, Shift sprint, Space jump, Mouse look)
           cat << 'EOF' > game/scripts/player.gd
           extends CharacterBody3D
 
@@ -287,15 +279,8 @@ jobs:
               move_and_slide()
           EOF
 
-      - name: Cache downloaded GLB assets
-        uses: actions/cache@v4
-        with:
-          path: game/assets/models
-          key: glb-assets-${{ hashFiles('.github/workflows/*.yml') }}
-
-      - name: Download & verify online GLB models
+      - name: Download and verify GLB models
         run: |
-          # Naye .glb models add karne ke liye bas yahan "filename|direct_url" line badha dein
           cat << 'EOF' > assets_manifest.txt
           player.glb|https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb
           vehicle.glb|https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb
@@ -306,17 +291,12 @@ jobs:
             filename=$(echo "$filename" | tr -d '\r' | xargs)
             url=$(echo "$url" | tr -d '\r' | xargs)
             target="game/assets/models/$filename"
-
-            if [ ! -f "$target" ]; then
-              echo "Downloading $filename..."
-              curl -fL --retry 3 "$url" -o "$target"
-            else
-              echo "Using cached $filename"
-            fi
+            echo "Downloading $filename..."
+            curl -fL --retry 3 "$url" -o "$target"
 
             magic=$(head -c 4 "$target")
             if [ "$magic" != "glTF" ]; then
-              echo "ERROR: $filename valid binary .glb nahi hai! URL check karein: $url"
+              echo "ERROR: $filename valid .glb nahi hai! URL check karein: $url"
               exit 1
             fi
           done < assets_manifest.txt
@@ -326,19 +306,21 @@ jobs:
         run: |
           mkdir -p "$HOME/.local/share/godot/export_templates"
           cp -rn /root/.local/share/godot/export_templates/* "$HOME/.local/share/godot/export_templates/" 2>/dev/null || true
+          ls -la "$HOME/.local/share/godot/export_templates/"
 
-      - name: Import GLB models in Godot (Headless)
+      - name: Import GLB assets in Godot
         working-directory: game
         run: |
+          godot --version
           godot --headless --verbose --import
 
-      - name: Export playable Windows .exe
+      - name: Export Windows game
         working-directory: game
         run: |
           godot --headless --verbose --export-release "Windows Desktop" build/windows/MiniGTA3D.exe
           ls -lh build/windows/MiniGTA3D.exe
 
-      - name: Upload Windows game artifact
+      - name: Upload playable Windows build
         uses: actions/upload-artifact@v4
         with:
           name: MiniGTA3D-Windows
