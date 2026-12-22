@@ -1,0 +1,39 @@
+name: Godot Web Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Validate project
+        run: godot --headless --path . --editor --quit
+
+      - name: Run game verification
+        run: npm install --ignore-scripts --no-audit --no-fund && npm run check
+
+      - name: Export Web build
+        run: mkdir -p build && godot --headless --path . --export-release Web build/index.html
+
+      - name: Upload Web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zxx-city-courier-web
+          path: build/
