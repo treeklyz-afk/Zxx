@@ -4,7 +4,7 @@
     {
       "kind": "script",
       "path": "res://test/world_3d_check.gd",
-      "expect": "[3d-scaffold] PASS"
+      "expect": "[city-courier] PASS"
     }
   ]
 }

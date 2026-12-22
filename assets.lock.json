@@ -1,13 +1,81 @@
 {
   "version": 2,
   "groups": {
+    "courier-character": {
+      "name": "Courier Character",
+      "order": 10
+    },
+    "delivery-vehicle": {
+      "name": "Delivery Vehicle",
+      "order": 30
+    },
     "template": {
       "name": "Template",
       "order": 0
+    },
+    "urban-roads": {
+      "name": "Urban Roads",
+      "order": 20
     }
   },
   "bundles": {},
   "assets": {
+    "assets/models/catalog/human/stylized_human_basemesh_mtype.glb": {
+      "path": "/manus-storage/public/game/sha256/63747ff30fd1f02fe2bbff5f9e48e6d2a829e999d5c903ec819bd3b06ba65a5a.glb",
+      "sha256": "sha256:63747ff30fd1f02fe2bbff5f9e48e6d2a829e999d5c903ec819bd3b06ba65a5a",
+      "size": 497392,
+      "assetType": "model",
+      "groupId": "courier-character",
+      "used": true
+    },
+    "assets/models/catalog/kenney_urban/Models/GLB format/Textures/asphalt.png": {
+      "path": "/manus-storage/public/game/sha256/911dec63cacab6252ab5ae2a02ee9b9fa62f980faaa815e0b6abb8ec61d16925.png",
+      "sha256": "sha256:911dec63cacab6252ab5ae2a02ee9b9fa62f980faaa815e0b6abb8ec61d16925",
+      "size": 4104,
+      "assetType": "image",
+      "groupId": "urban-roads",
+      "used": true
+    },
+    "assets/models/catalog/kenney_urban/Models/GLB format/Textures/tiles.png": {
+      "path": "/manus-storage/public/game/sha256/6bb08a68e1bc92d9bb4ad6427e71dcd4abb71bdf10f1add5f8c47e25c7f8b313.png",
+      "sha256": "sha256:6bb08a68e1bc92d9bb4ad6427e71dcd4abb71bdf10f1add5f8c47e25c7f8b313",
+      "size": 4948,
+      "assetType": "image",
+      "groupId": "urban-roads",
+      "used": true
+    },
+    "assets/models/catalog/kenney_urban/Models/GLB format/Textures/truck_alien.png": {
+      "path": "/manus-storage/public/game/sha256/950f4dcefecb6cd848d3f01ddd08bdef2b4948966c80980a70db71d05e01790c.png",
+      "sha256": "sha256:950f4dcefecb6cd848d3f01ddd08bdef2b4948966c80980a70db71d05e01790c",
+      "size": 11927,
+      "assetType": "image",
+      "groupId": "delivery-vehicle",
+      "used": true
+    },
+    "assets/models/catalog/kenney_urban/Models/GLB format/road-asphalt-corner.glb": {
+      "path": "/manus-storage/public/game/sha256/90c75780d746c60ff91f4af7a3b7ce86a66ef1de982232b47dfc483de07e933d.glb",
+      "sha256": "sha256:90c75780d746c60ff91f4af7a3b7ce86a66ef1de982232b47dfc483de07e933d",
+      "size": 5864,
+      "assetType": "model",
+      "groupId": "urban-roads",
+      "used": true
+    },
+    "assets/models/catalog/kenney_urban/Models/GLB format/road-asphalt-straight.glb": {
+      "path": "/manus-storage/public/game/sha256/33d5a25df63fdbfd696564972326de0dc7bdcf100649b8beb7bcd4dffec19c4e.glb",
+      "sha256": "sha256:33d5a25df63fdbfd696564972326de0dc7bdcf100649b8beb7bcd4dffec19c4e",
+      "size": 4436,
+      "assetType": "model",
+      "groupId": "urban-roads",
+      "used": true
+    },
+    "assets/models/catalog/kenney_urban/Models/GLB format/truck-green-cargo.glb": {
+      "path": "/manus-storage/public/game/sha256/0352d5a34094b766a6d5d0d5805aa0c967a4da71f976f2a12c900e748890c289.glb",
+      "sha256": "sha256:0352d5a34094b766a6d5d0d5805aa0c967a4da71f976f2a12c900e748890c289",
+      "size": 3020,
+      "assetType": "model",
+      "groupId": "delivery-vehicle",
+      "used": true
+    },
     "assets/template/characters/runner.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/c88485773d6ff9361e036f37d8ac76fb77b8c3f7c041c3f52c8dd222adc8cc21/assets/characters/runner.png",
       "sha256": "sha256:c88485773d6ff9361e036f37d8ac76fb77b8c3f7c041c3f52c8dd222adc8cc21",
@@ -110,7 +178,7 @@
       "size": 473356,
       "assetType": "image",
       "groupId": "template",
-      "used": true
+      "used": false
     },
     "assets/template/ui/pause_glass.png": {
       "path": "https://d1oupeiobkpcny.cloudfront.net/assets/dashboard/materials/2026/09/06/game-template/game-generic/2026.09.07-minimalist-v1/c88a4725838df85e72c7270865848f275b62c525c5679a2a8b7ecefb1af82d4b/assets/ui/pause_glass.png",

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "publicationOrigin": "https://zxx-t7xwjp9q.manus.game",
+  "title": "ZXX City Courier",
+  "description": "A compact third-person urban courier delivery prototype.",
+  "defaultCaptions": {},
+  "assets": {
+    "favicon": {
+      "digest": "sha256:24e35756331a1621216bb32813dc7899b8bd94bc28e2cdca264d00c855d34768",
+      "path": "share/24e35756331a1621216bb32813dc7899b8bd94bc28e2cdca264d00c855d34768.png",
+      "mime": "image/png",
+      "width": 256,
+      "height": 256,
+      "sizeBytes": 59927
+    }
+  }
+}

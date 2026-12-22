@@ -25,3 +25,10 @@ node_modules/
 !site/**
 
 # Template fonts (subset WOFF2) restore from assets.lock.json like other media.
+# Manifest-hydrated 3D models
+/assets/**/*.[gG][lL][bB]
+/assets/**/*.[gG][lL][tT][fF]
+/assets/**/*.[oO][bB][jJ]
+/assets/**/*.[fF][bB][xX]
+/assets/**/*.[bB][lL][eE][nN][dD]
+/assets/**/*.[dD][aA][eE]
