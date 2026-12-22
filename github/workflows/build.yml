@@ -1,18 +1,27 @@
 name: Build MiniGTA3D
 
-on:
-  push:
-  workflow_dispatch:
+on: [push, workflow_dispatch]
 
 jobs:
   build-windows:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install Godot 4.3 and Export Templates
+        run: |
+          mkdir -p godot_bin "$HOME/.local/share/godot/export_templates/4.3.stable"
+          curl -fL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d godot_bin
+          chmod +x godot_bin/Godot_v4.3-stable_linux.x86_64
+
+          curl -fL --retry 3 -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz"
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          rm -rf godot.zip templates.tpz templates_tmp
+          ./godot_bin/Godot_v4.3-stable_linux.x86_64 --version
 
       - name: Create Godot 4 project and mini city
         run: |
@@ -302,23 +311,14 @@ jobs:
           done < assets_manifest.txt
           ls -lh game/assets/models/
 
-      - name: Setup Godot export templates
-        run: |
-          mkdir -p "$HOME/.local/share/godot/export_templates"
-          cp -rn /root/.local/share/godot/export_templates/* "$HOME/.local/share/godot/export_templates/" 2>/dev/null || true
-          ls -la "$HOME/.local/share/godot/export_templates/"
-
       - name: Import GLB assets in Godot
-        working-directory: game
         run: |
-          godot --version
-          godot --headless --verbose --import
+          ./godot_bin/Godot_v4.3-stable_linux.x86_64 --path game --headless --verbose --import
 
       - name: Export Windows game
-        working-directory: game
         run: |
-          godot --headless --verbose --export-release "Windows Desktop" build/windows/MiniGTA3D.exe
-          ls -lh build/windows/MiniGTA3D.exe
+          ./godot_bin/Godot_v4.3-stable_linux.x86_64 --path game --headless --verbose --export-release "Windows Desktop" build/windows/MiniGTA3D.exe
+          ls -lh game/build/windows/MiniGTA3D.exe
 
       - name: Upload playable Windows build
         uses: actions/upload-artifact@v4
